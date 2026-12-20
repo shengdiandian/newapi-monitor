@@ -121,42 +121,21 @@ func formatNumber(_ raw: Double) -> String {
     return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.0f", value)
 }
 
-func formatCompact(_ raw: Double) -> String {
-    let value = max(0, raw)
-    if value >= 1_000_000_000 {
-        return String(format: "%.2fB", value / 1_000_000_000)
-    }
-    if value >= 1_000_000 {
-        return String(format: "%.1fM", value / 1_000_000)
-    }
-    if value >= 1_000 {
-        return String(format: "%.1fK", value / 1_000)
-    }
-    return String(format: "%.0f", value.rounded())
-}
-
-struct UserQuotaItem: Codable {
+struct LogItem: Codable {
     let username: String?
-    let token_used: Double?
-}
-
-struct UserQuotaResponse: Codable {
-    let success: Bool?
-    let data: [UserQuotaItem]?
-}
-
-struct RankingModelItem: Codable {
     let model_name: String?
-    let total_tokens: Double?
+    let prompt_tokens: Double?
+    let completion_tokens: Double?
 }
 
-struct RankingModelsData: Codable {
-    let models: [RankingModelItem]?
+struct LogPageData: Codable {
+    let items: [LogItem]?
+    let total: Int?
 }
 
-struct RankingsResponse: Codable {
+struct LogListResponse: Codable {
     let success: Bool?
-    let data: RankingModelsData?
+    let data: LogPageData?
 }
 
 struct RankingRow {
@@ -289,7 +268,7 @@ final class RankingPanel: NSPanel {
             stack.widthAnchor.constraint(equalToConstant: contentWidth),
         ])
 
-        let title = NSTextField(labelWithString: "今日使用排行")
+        let title = NSTextField(labelWithString: "最近 60 秒使用排行")
         title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
         title.textColor = .labelColor
         stack.addArrangedSubview(title)
@@ -771,6 +750,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         }.resume()
     }
 
+    private func loadLogs(
+        base: String,
+        token: String,
+        start: Int,
+        end: Int,
+        page: Int,
+        collected: [LogItem],
+        completion: @escaping ([LogItem], Error?) -> Void
+    ) {
+        guard let url = URL(string: "\(base)/api/log/?type=2&start_timestamp=\(start)&end_timestamp=\(end)&p=\(page)&page_size=100") else {
+            completion(collected, NSError(domain: "NewAPIMonitor", code: 2))
+            return
+        }
+        fetchRankingData(url, token: token) { [weak self] data, error in
+            if let error = error {
+                completion(collected, error)
+                return
+            }
+            guard let data = data,
+                  let payload = try? JSONDecoder().decode(LogListResponse.self, from: data),
+                  payload.success != false else {
+                completion(collected, NSError(domain: "NewAPIMonitor", code: 3))
+                return
+            }
+            let pageItems = payload.data?.items ?? []
+            let combined = collected + pageItems
+            let total = payload.data?.total ?? combined.count
+            if page < 5, pageItems.count == 100, combined.count < total, let self = self {
+                self.loadLogs(
+                    base: base,
+                    token: token,
+                    start: start,
+                    end: end,
+                    page: page + 1,
+                    collected: combined,
+                    completion: completion
+                )
+            } else {
+                completion(combined, nil)
+            }
+        }
+    }
+
     private func refreshRankings() {
         guard let site = activeSite else { return }
         let seq = rankingRequestSeq + 1
@@ -781,52 +803,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
 
         let base = site.url.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let end = Int(Date().timeIntervalSince1970)
-        guard let usersURL = URL(string: "\(base)/api/data/users?start_timestamp=\(end - 86400)&end_timestamp=\(end)"),
-              let modelsURL = URL(string: "\(base)/api/rankings?period=today") else {
-            rankingLoading = false
-            rankingError = "地址无效"
-            if isHovering { showRankingPanel() }
-            return
-        }
-
-        fetchRankingData(usersURL, token: site.token) { [weak self] userData, userError in
+        loadLogs(base: base, token: site.token, start: end - 60, end: end, page: 1, collected: []) { [weak self] items, error in
             guard let self = self else { return }
-            var users: [RankingRow] = []
-            if let userData = userData,
-               let payload = try? JSONDecoder().decode(UserQuotaResponse.self, from: userData),
-               payload.success != false {
-                var totals: [String: Double] = [:]
-                for item in payload.data ?? [] {
-                    guard let name = item.username, !name.isEmpty else { continue }
-                    totals[name, default: 0] += item.token_used ?? 0
+            var userTotals: [String: Double] = [:]
+            var modelTotals: [String: Double] = [:]
+            for item in items {
+                let tokens = max(0, (item.prompt_tokens ?? 0) + (item.completion_tokens ?? 0))
+                if let user = item.username, !user.isEmpty {
+                    userTotals[user, default: 0] += tokens
                 }
-                users = totals.sorted { $0.value > $1.value }.prefix(5).map {
-                    RankingRow(name: $0.key, value: formatCompact($0.value))
+                if let model = item.model_name, !model.isEmpty {
+                    modelTotals[model, default: 0] += tokens
                 }
             }
-
-            self.fetchRankingData(modelsURL, token: site.token) { [weak self] modelData, modelError in
-                guard let self = self else { return }
-                var models: [RankingRow] = []
-                if let modelData = modelData,
-                   let payload = try? JSONDecoder().decode(RankingsResponse.self, from: modelData),
-                   payload.success != false {
-                    models = (payload.data?.models ?? []).prefix(5).compactMap { item in
-                        guard let name = item.model_name, !name.isEmpty else { return nil }
-                        return RankingRow(name: name, value: formatCompact(item.total_tokens ?? 0))
-                    }
-                }
-                DispatchQueue.main.async {
-                    guard seq == self.rankingRequestSeq else { return }
-                    self.rankingLoading = false
-                    self.rankingUsers = users
-                    self.rankingModels = models
-                    self.rankingError = (userError != nil || modelError != nil) && users.isEmpty && models.isEmpty
-                        ? "加载失败"
-                        : nil
-                    self.lastRankingFetch = Date()
-                    if self.isHovering { self.showRankingPanel() }
-                }
+            let users = userTotals.sorted { $0.value > $1.value }.prefix(5).map {
+                RankingRow(name: $0.key, value: formatNumber($0.value))
+            }
+            let models = modelTotals.sorted { $0.value > $1.value }.prefix(5).map {
+                RankingRow(name: $0.key, value: formatNumber($0.value))
+            }
+            DispatchQueue.main.async {
+                guard seq == self.rankingRequestSeq else { return }
+                self.rankingLoading = false
+                self.rankingUsers = users
+                self.rankingModels = models
+                self.rankingError = error != nil && items.isEmpty ? "加载失败" : nil
+                self.lastRankingFetch = Date()
+                if self.isHovering { self.showRankingPanel() }
             }
         }
     }
