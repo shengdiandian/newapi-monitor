@@ -4,6 +4,7 @@
   "description": "NewAPI 实时 RPM / TPM 悬浮条（Windows / macOS）",
   "main": "main.js",
   "private": true,
+  "productName": "NewAPI Monitor",
   "scripts": {
     "start": "electron ."
   }

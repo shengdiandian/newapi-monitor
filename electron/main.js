@@ -165,6 +165,7 @@ function openSettingsWindow() {
       minWidth: 560,
       minHeight: 380,
       title: 'NewAPI 站点管理',
+      icon: path.join(__dirname, 'assets', 'icon-512.png'),
       show: false,
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
@@ -191,9 +192,11 @@ function currentPreset() {
 
 function createMainWindow() {
   const preset = currentPreset()
+  const iconPath = path.join(__dirname, 'assets', 'icon-512.png')
   mainWindow = new BrowserWindow({
     width: preset.minWidth,
     height: preset.height,
+    icon: iconPath,
     frame: false,
     transparent: true,
     resizable: false,

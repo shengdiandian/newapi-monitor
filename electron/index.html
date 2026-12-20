@@ -21,10 +21,12 @@
     .divider { width: 1px; height: var(--divider-height, 12px); background: var(--border); }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; flex: none; }
     .dot.error { background: #ef4444; }
+    .logo { width: 14px; height: 14px; border-radius: 4px; flex: none; object-fit: contain; }
   </style>
 </head>
 <body>
   <div class="pill" id="pill" title="左键拖动定位，右键打开菜单">
+    <img class="logo" src="assets/icon-512.png" alt="NewAPI" />
     <span class="dot" id="dot"></span>
     <span class="item"><span class="label">RPM</span><span class="value" id="rpm">--</span></span>
     <span class="divider"></span>

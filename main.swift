@@ -438,6 +438,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         rpmLabel = makeLabel(prefix: "RPM", value: currentRPM)
         tpmLabel = makeLabel(prefix: "TPM", value: currentTPM)
 
+        let logoView = NSImageView()
+        logoView.image = loadLogo()
+        logoView.imageScaling = .scaleProportionallyUpOrDown
+        logoView.translatesAutoresizingMaskIntoConstraints = false
+        let logoSize: CGFloat = preset.height >= 40 ? 18 : 14
+        NSLayoutConstraint.activate([
+            logoView.widthAnchor.constraint(equalToConstant: logoSize),
+            logoView.heightAnchor.constraint(equalToConstant: logoSize),
+        ])
+
         let separator = NSView()
         separator.wantsLayer = true
         separator.layer?.backgroundColor = NSColor.separatorColor.withAlphaComponent(0.45).cgColor
@@ -450,7 +460,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
             separatorHeight,
         ])
 
-        let stack = NSStackView(views: [rpmLabel, separator, tpmLabel])
+        let stack = NSStackView(views: [logoView, rpmLabel, separator, tpmLabel])
         stackView = stack
         stack.orientation = .horizontal
         stack.alignment = .centerY
@@ -467,6 +477,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         ])
         rankingPanel = RankingPanel()
         pill.onHover = { [weak self] inside in self?.hoverChanged(inside) }
+    }
+
+    private func loadLogo() -> NSImage? {
+        let candidates = [
+            Bundle.main.resourceURL?.appendingPathComponent("icon.png"),
+            URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("assets/icon.png"),
+        ].compactMap { $0 }
+        for url in candidates where FileManager.default.fileExists(atPath: url.path) {
+            if let image = NSImage(contentsOf: url) { return image }
+        }
+        return nil
     }
 
     private func makeLabel(prefix: String, value: String) -> NSTextField {
