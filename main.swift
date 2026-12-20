@@ -272,6 +272,11 @@ final class RankingPanel: NSPanel {
         title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
         title.textColor = .labelColor
         stack.addArrangedSubview(title)
+        let subtitle = NSTextField(labelWithString: "悬浮时每 5 秒刷新")
+        subtitle.font = NSFont.systemFont(ofSize: 9.5)
+        subtitle.textColor = .tertiaryLabelColor
+        stack.addArrangedSubview(subtitle)
+        stack.setCustomSpacing(6, after: subtitle)
 
         func addSection(_ heading: String, rows: [RankingRow], emptyText: String) {
             let header = NSTextField(labelWithString: heading)
@@ -707,10 +712,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         rankingTimer = nil
         if inside {
             showRankingPanel()
-            if Date().timeIntervalSince(lastRankingFetch) > 1.5 || rankingError != nil {
+            if Date().timeIntervalSince(lastRankingFetch) > 4.5 || rankingError != nil {
                 refreshRankings()
             }
-            let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
                 self?.refreshRankings()
             }
             RunLoop.main.add(timer, forMode: .common)
@@ -764,41 +769,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         token: String,
         start: Int,
         end: Int,
-        page: Int,
-        collected: [LogItem],
         completion: @escaping ([LogItem], Error?) -> Void
     ) {
-        guard let url = URL(string: "\(base)/api/log/?type=2&start_timestamp=\(start)&end_timestamp=\(end)&p=\(page)&page_size=100") else {
-            completion(collected, NSError(domain: "NewAPIMonitor", code: 2))
+        guard let url = URL(string: "\(base)/api/log/?type=2&start_timestamp=\(start)&end_timestamp=\(end)&p=1&page_size=100") else {
+            completion([], NSError(domain: "NewAPIMonitor", code: 2))
             return
         }
-        fetchRankingData(url, token: token) { [weak self] data, error in
+        fetchRankingData(url, token: token) { data, error in
             if let error = error {
-                completion(collected, error)
+                completion([], error)
                 return
             }
             guard let data = data,
                   let payload = try? JSONDecoder().decode(LogListResponse.self, from: data),
                   payload.success != false else {
-                completion(collected, NSError(domain: "NewAPIMonitor", code: 3))
+                completion([], NSError(domain: "NewAPIMonitor", code: 3))
                 return
             }
-            let pageItems = payload.data?.items ?? []
-            let combined = collected + pageItems
-            let total = payload.data?.total ?? combined.count
-            if page < 5, pageItems.count == 100, combined.count < total, let self = self {
-                self.loadLogs(
-                    base: base,
-                    token: token,
-                    start: start,
-                    end: end,
-                    page: page + 1,
-                    collected: combined,
-                    completion: completion
-                )
-            } else {
-                completion(combined, nil)
-            }
+            completion(payload.data?.items ?? [], nil)
         }
     }
 
@@ -813,7 +801,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
 
         let base = site.url.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let end = Int(Date().timeIntervalSince1970)
-        loadLogs(base: base, token: site.token, start: end - 60, end: end, page: 1, collected: []) { [weak self] items, error in
+        loadLogs(base: base, token: site.token, start: end - 60, end: end) { [weak self] items, error in
             guard let self = self else { return }
             var userTotals: [String: Double] = [:]
             var modelTotals: [String: Double] = [:]
