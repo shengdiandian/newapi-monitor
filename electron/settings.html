@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NewAPI 站点管理</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 18px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f6f7f9; color: #111827; }
+    h1 { margin: 0 0 14px; font-size: 18px; }
+    .layout { display: grid; grid-template-columns: 170px 1fr; gap: 18px; min-height: 320px; }
+    .sites { border: 1px solid #d7dbe2; border-radius: 8px; overflow: auto; background: #fff; }
+    .site { padding: 10px 12px; cursor: pointer; font-size: 14px; border-bottom: 1px solid #eceff3; }
+    .site:last-child { border-bottom: 0; }
+    .site.active { background: #e8f0fe; color: #1a56db; font-weight: 600; }
+    .form { display: flex; flex-direction: column; gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4b5563; }
+    input { height: 34px; padding: 0 10px; border: 1px solid #cfd5df; border-radius: 6px; font-size: 14px; }
+    .actions { display: flex; gap: 8px; margin-top: 6px; }
+    button { height: 32px; padding: 0 14px; border: 1px solid #cfd5df; border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; }
+    button.primary { background: #1a56db; color: #fff; border-color: #1a56db; }
+    button.danger { color: #b91c1c; }
+    .status { min-height: 18px; color: #b91c1c; font-size: 12px; }
+    .hint { color: #6b7280; font-size: 12px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>NewAPI 站点管理</h1>
+  <div class="layout">
+    <div id="sites" class="sites"></div>
+    <div class="form">
+      <label>站点名称<input id="name" placeholder="例如 LingStack" /></label>
+      <label>地址<input id="url" placeholder="https://api.example.com" /></label>
+      <label>管理员访问令牌<input id="token" type="password" placeholder="粘贴访问令牌" /></label>
+      <div class="actions">
+        <button id="save" class="primary">保存站点</button>
+        <button id="delete" class="danger">删除当前站点</button>
+        <button id="new">新增站点</button>
+        <button id="done">完成</button>
+      </div>
+      <div id="status" class="status"></div>
+      <div class="hint">填写后点击「保存站点」，悬浮条会切换为当前站点并立即刷新。令牌只保存在本机 ~/.config/newapi-widget/config.json。</div>
+    </div>
+  </div>
+  <script>
+    let data = null
+    let editingId = null
+    const $ = id => document.getElementById(id)
+    function render() {
+      const sites = data?.settings?.sites || []
+      $('sites').innerHTML = sites.map(site => `<div class="site ${site.id === editingId ? 'active' : ''}" data-id="${site.id}">${escapeHtml(site.name)}</div>`).join('') || '<div class="site">暂无站点</div>'
+      $('sites').querySelectorAll('.site[data-id]').forEach(el => el.addEventListener('click', () => selectSite(el.dataset.id)))
+      const current = sites.find(site => site.id === editingId)
+      $('name').value = current?.name || ''
+      $('url').value = current?.url || ''
+      $('token').value = current?.token || ''
+      $('delete').disabled = !current
+    }
+    function escapeHtml(value) { return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])) }
+    function selectSite(id) {
+      editingId = id
+      $('status').textContent = ''
+      render()
+    }
+    window.monitor.onState(next => {
+      data = next
+      if (!editingId) editingId = data.settings.activeSiteId || data.settings.sites[0]?.id || null
+      render()
+    })
+    window.monitor.onOpenSettings(() => render())
+    $('new').addEventListener('click', () => { editingId = null; $('name').value = ''; $('url').value = ''; $('token').value = ''; $('status').textContent = ''; render(); $('name').focus() })
+    $('save').addEventListener('click', () => {
+      const name = $('name').value.trim()
+      const url = $('url').value.trim().replace(/\/+$/, '')
+      const token = $('token').value.trim().replace(/^Bearer\s+/i, '')
+      if (!/^https?:\/\//i.test(url)) { $('status').textContent = '请输入有效的 http:// 或 https:// 地址'; return }
+      if (!token) { $('status').textContent = '请输入访问令牌'; return }
+      const settings = data.settings
+      const finalName = name || (() => { try { return new URL(url).host } catch { return '默认站点' } })()
+      if (editingId) {
+        const site = settings.sites.find(item => item.id === editingId)
+        if (site) Object.assign(site, { name: finalName, url, token })
+      } else {
+        const site = { id: Date.now().toString(36) + Math.random().toString(36).slice(2), name: finalName, url, token }
+        settings.sites.push(site)
+        editingId = site.id
+      }
+      settings.activeSiteId = editingId
+      window.monitor.saveSettings(settings)
+      $('status').textContent = '已保存'
+    })
+    $('delete').addEventListener('click', () => {
+      if (!editingId) return
+      const settings = data.settings
+      settings.sites = settings.sites.filter(site => site.id !== editingId)
+      if (settings.activeSiteId === editingId) settings.activeSiteId = settings.sites[0]?.id || null
+      editingId = settings.activeSiteId
+      window.monitor.saveSettings(settings)
+      $('status').textContent = '已删除'
+    })
+    $('done').addEventListener('click', () => window.monitor.closeSettings())
+  </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NewAPI Monitor</title>
+  <style>
+    :root { --bg: #ffffff; --text: #111827; --muted: #6b7280; --border: rgba(15,23,42,.16); --shadow: 0 2px 8px rgba(15,23,42,.14); }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #1f2430; --text: #f3f4f6; --muted: #a7afbd; --border: rgba(255,255,255,.18); --shadow: 0 2px 8px rgba(0,0,0,.35); }
+    }
+    body[data-style="light"] { --bg: #ffffff; --text: #111827; --muted: #6b7280; --border: rgba(15,23,42,.16); }
+    body[data-style="dark"] { --bg: #1f2430; --text: #f3f4f6; --muted: #a7afbd; --border: rgba(255,255,255,.18); --shadow: 0 2px 8px rgba(0,0,0,.35); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .pill { width: 100%; height: 100%; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; cursor: grab; user-select: none; -webkit-app-region: drag; }
+    .pill:active { cursor: grabbing; }
+    .item { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+    .label { color: var(--muted); font-weight: 500; font-size: calc(var(--label-size, 9) * 1px); }
+    .value { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; font-size: calc(var(--number-size, 12) * 1px); }
+    .divider { width: 1px; height: var(--divider-height, 12px); background: var(--border); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; flex: none; }
+    .dot.error { background: #ef4444; }
+  </style>
+</head>
+<body>
+  <div class="pill" id="pill" title="左键拖动定位，右键打开菜单">
+    <span class="dot" id="dot"></span>
+    <span class="item"><span class="label">RPM</span><span class="value" id="rpm">--</span></span>
+    <span class="divider"></span>
+    <span class="item"><span class="label">TPM</span><span class="value" id="tpm">--</span></span>
+  </div>
+  <script>
+    const els = { body: document.body, pill: document.getElementById('pill'), dot: document.getElementById('dot'), rpm: document.getElementById('rpm'), tpm: document.getElementById('tpm') }
+    const presets = {
+      ultra: { height: 30, minWidth: 124, label: 9, number: 12, spacing: 6, padding: 8, divider: 12 },
+      small: { height: 34, minWidth: 148, label: 10.5, number: 14, spacing: 9, padding: 12, divider: 15 },
+      medium: { height: 42, minWidth: 180, label: 12, number: 17, spacing: 12, padding: 16, divider: 19 },
+    }
+    let lastWidth = 0
+    function render(data) {
+      const s = data.settings || {}
+      const preset = presets[s.size] || presets.ultra
+      els.body.dataset.style = s.style || 'system'
+      els.body.style.setProperty('--label-size', preset.label)
+      els.body.style.setProperty('--number-size', preset.number)
+      els.body.style.setProperty('--divider-height', preset.divider + 'px')
+      els.pill.style.gap = preset.spacing + 'px'
+      els.pill.style.padding = `0 ${preset.padding}px`
+      els.rpm.textContent = data.stats?.rpm ?? '--'
+      els.tpm.textContent = data.stats?.tpm ?? '--'
+      els.dot.classList.toggle('error', !!data.stats?.error)
+      els.pill.title = data.stats?.error ? `异常：${data.stats.error}` : '左键拖动定位，右键打开菜单'
+      els.pill.style.width = 'fit-content'
+      const contentWidth = Math.ceil(els.pill.scrollWidth) + 2
+      if (contentWidth !== lastWidth) {
+        lastWidth = contentWidth
+        window.monitor.resize(contentWidth)
+      }
+    }
+    window.monitor.onState(render)
+    els.pill.addEventListener('mouseenter', () => window.monitor.showRanking())
+    els.pill.addEventListener('mouseleave', () => window.monitor.hideRanking())
+    els.pill.addEventListener('contextmenu', event => { event.preventDefault(); window.monitor.showContextMenu() })
+  </script>
+</body>
+</html>

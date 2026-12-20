@@ -12,14 +12,34 @@ macOS 原生悬浮小组件，实时显示 NewAPI 的 RPM 和 TPM。
 - 每 2 秒请求一次 NewAPI 的 `/api/log/stat`
 - 右键菜单：站点切换、站点管理、尺寸、样式、始终置顶、所有桌面显示、立即刷新、退出
 
+## 安装包产物
+
+- `dist/NewAPI-Monitor-macOS-universal.dmg`：macOS 通用版，支持 Apple Silicon（arm64）和 Intel（x86_64）
+- `dist/NewAPI-Monitor-win-x64.zip`：Windows x64 免安装版，解压后运行 `NewAPI Monitor.exe`
+
+Windows 版使用 Electron 实现同款悬浮条、右键菜单、多站点管理和悬浮排行功能。
+
 ## 配置
 
 配置文件：`~/.config/newapi-widget/config.json`
 
+多站点格式：
+
 ```json
 {
-  "url": "https://你的NewAPI地址",
-  "token": "管理员访问令牌"
+  "sites": [
+    {
+      "id": "site-1",
+      "name": "我的站点",
+      "url": "https://你的NewAPI地址",
+      "token": "管理员访问令牌"
+    }
+  ],
+  "activeSiteId": "site-1",
+  "style": "system",
+  "size": "ultra",
+  "alwaysOnTop": true,
+  "showOnAllSpaces": true
 }
 ```
 
@@ -27,8 +47,17 @@ macOS 原生悬浮小组件，实时显示 NewAPI 的 RPM 和 TPM。
 
 ## 重新编译
 
+macOS 通用 DMG：
+
 ```bash
 bash build.sh
 ```
 
-生成的应用位于 `~/Desktop/NewAPI Monitor.app`。
+Windows 免安装包：
+
+```bash
+cd electron
+npm install
+npx electron-packager . "NewAPI Monitor" --platform=win32 --arch=x64 --electron-version=45.8.2 --out=../dist --overwrite --asar --prune=true --ignore='node_modules'
+ditto -c -k --sequesterRsrc --keepParent "../dist/NewAPI Monitor-win32-x64" "../dist/NewAPI-Monitor-win-x64.zip"
+```

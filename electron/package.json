@@ -1,0 +1,10 @@
+{
+  "name": "newapi-monitor",
+  "version": "1.0.0",
+  "description": "NewAPI 实时 RPM / TPM 悬浮条（Windows / macOS）",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  }
+}
