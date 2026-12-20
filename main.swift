@@ -40,19 +40,14 @@ func loadCredentials() -> Credentials? {
     return nil
 }
 
-func compactNumber(_ raw: Double) -> String {
-    let value = max(0, raw)
-    if value >= 1_000_000 {
-        let scaled = value / 1_000_000
-        if abs(scaled.rounded() - scaled) < 0.05 { return "\(Int(scaled.rounded()))M" }
-        return String(format: "%.1fM", scaled)
-    }
-    if value >= 1_000 {
-        let scaled = value / 1_000
-        if abs(scaled.rounded() - scaled) < 0.05 { return "\(Int(scaled.rounded()))K" }
-        return String(format: "%.1fK", scaled)
-    }
-    return String(format: "%.0f", value.rounded())
+func formatNumber(_ raw: Double) -> String {
+    let value = max(0, raw.rounded())
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .decimal
+    formatter.maximumFractionDigits = 0
+    formatter.groupingSeparator = ","
+    formatter.groupingSize = 3
+    return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.0f", value)
 }
 
 final class PillView: NSView {
@@ -92,11 +87,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pill: PillView!
     private var rpmLabel: NSTextField!
     private var tpmLabel: NSTextField!
+    private var stackView: NSStackView!
     private var timer: Timer?
     private var credentials: Credentials?
     private var isRefreshing = false
     private var statusItem: NSMenuItem?
-    private let windowSize = NSSize(width: 220, height: 54)
+    private let windowSize = NSSize(width: 164, height: 38)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -146,20 +142,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         separator.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             separator.widthAnchor.constraint(equalToConstant: 1),
-            separator.heightAnchor.constraint(equalToConstant: 22),
+            separator.heightAnchor.constraint(equalToConstant: 15),
         ])
 
         let stack = NSStackView(views: [rpmLabel, separator, tpmLabel])
+        stackView = stack
         stack.orientation = .horizontal
         stack.alignment = .centerY
-        stack.spacing = 14
+        stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
         pill.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.centerXAnchor.constraint(equalTo: pill.centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: pill.leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: pill.trailingAnchor, constant: -18),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: pill.leadingAnchor, constant: 12),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: pill.trailingAnchor, constant: -12),
         ])
     }
 
@@ -175,14 +172,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let result = NSMutableAttributedString(
             string: prefix + " ",
             attributes: [
-                .font: NSFont.systemFont(ofSize: 14, weight: .medium),
+                .font: NSFont.systemFont(ofSize: 11, weight: .medium),
                 .foregroundColor: NSColor.secondaryLabelColor,
             ]
         )
         result.append(NSAttributedString(
             string: value,
             attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 19, weight: .bold),
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 15, weight: .bold),
                 .foregroundColor: NSColor.labelColor,
             ]
         ))
@@ -295,11 +292,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showStats(rpm: Double, tpm: Double) {
         pill.hasError = false
-        setLabel(rpmLabel, prefix: "RPM", value: compactNumber(rpm))
-        setLabel(tpmLabel, prefix: "TPM", value: compactNumber(tpm))
+        setLabel(rpmLabel, prefix: "RPM", value: formatNumber(rpm))
+        setLabel(tpmLabel, prefix: "TPM", value: formatNumber(tpm))
+        resizeToFit()
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
         statusItem?.title = "更新于 \(formatter.string(from: Date()))"
+    }
+
+    private func resizeToFit() {
+        stackView.layoutSubtreeIfNeeded()
+        let needed = ceil(stackView.fittingSize.width) + 26
+        let width = max(windowSize.width, min(300, needed))
+        let old = window.frame
+        guard abs(old.width - width) > 0.5 else { return }
+        let frame = NSRect(x: old.maxX - width, y: old.minY, width: width, height: old.height)
+        window.setFrame(frame, display: true)
     }
 
     private func showError(_ message: String) {
