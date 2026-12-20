@@ -268,7 +268,7 @@ final class RankingPanel: NSPanel {
             stack.widthAnchor.constraint(equalToConstant: contentWidth),
         ])
 
-        let title = NSTextField(labelWithString: "最近 60 秒使用排行")
+        let title = NSTextField(labelWithString: "最近 60 秒实时排行")
         title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
         title.textColor = .labelColor
         stack.addArrangedSubview(title)
@@ -357,7 +357,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     private var currentTPM: String = "--"
 
     private var rankingPanel: RankingPanel!
+    private var rankingTimer: Timer?
     private var isHovering = false
+    private var isRefreshingRankings = false
     private var rankingLoading = false
     private var rankingError: String?
     private var rankingUsers: [RankingRow] = []
@@ -393,7 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         applySize(refreshStats: false)
         refreshMenu()
         refresh()
-        let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in self?.refresh() }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
         NotificationCenter.default.addObserver(
@@ -701,11 +703,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
 
     private func hoverChanged(_ inside: Bool) {
         isHovering = inside
+        rankingTimer?.invalidate()
+        rankingTimer = nil
         if inside {
             showRankingPanel()
-            if Date().timeIntervalSince(lastRankingFetch) > 30 || rankingError != nil {
+            if Date().timeIntervalSince(lastRankingFetch) > 1.5 || rankingError != nil {
                 refreshRankings()
             }
+            let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+                self?.refreshRankings()
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            rankingTimer = timer
         } else {
             rankingPanel.orderOut(nil)
         }
@@ -794,7 +803,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     }
 
     private func refreshRankings() {
-        guard let site = activeSite else { return }
+        guard !isRefreshingRankings, let site = activeSite else { return }
+        isRefreshingRankings = true
         let seq = rankingRequestSeq + 1
         rankingRequestSeq = seq
         rankingLoading = true
@@ -823,6 +833,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
                 RankingRow(name: $0.key, value: formatNumber($0.value))
             }
             DispatchQueue.main.async {
+                self.isRefreshingRankings = false
                 guard seq == self.rankingRequestSeq else { return }
                 self.rankingLoading = false
                 self.rankingUsers = users
