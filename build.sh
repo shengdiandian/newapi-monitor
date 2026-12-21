@@ -3,7 +3,7 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 MIN_MACOS=12.0
-VERSION=1.0.2
+VERSION=1.1.0
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/stage/NewAPI Monitor.app"
@@ -17,6 +17,7 @@ swiftc -O -target "x86_64-apple-macosx$MIN_MACOS" -runtime-compatibility-version
 lipo -create "$WORK/arm64" "$WORK/x86_64" -output "$APP/Contents/MacOS/NewAPIMonitor"
 cp "$DIR/assets/icon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$DIR/assets/icon.png" "$APP/Contents/Resources/icon.png"
+cp "$DIR/LICENSE" "$APP/Contents/Resources/LICENSE"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

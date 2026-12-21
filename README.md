@@ -1,6 +1,12 @@
 # NewAPI 桌面悬浮条
 
-macOS 原生悬浮小组件，实时显示 NewAPI 的 RPM 和 TPM。
+实时查看 NewAPI 最近一分钟的请求数（RPM）和 Token 数（TPM）。macOS 支持状态栏和悬浮窗，Windows 支持悬浮窗。
+
+## macOS 显示模式
+
+- 右键悬浮窗，选择「显示模式 → 状态栏显示」，顶部菜单栏会显示 `RPM 1,234  TPM 1,234,567,890`（示例）。
+- 点击状态栏的数字，选择「显示模式 → 悬浮窗显示」即可切回。两种模式只显示一个，重启后保留上次选择。
+- 两种模式均显示完整数字，不使用 K、M、B 缩写。鼠标悬停查看排行；状态栏出现 `!` 表示刷新失败，点击可查看原因。
 
 ## 功能
 
@@ -15,14 +21,14 @@ macOS 原生悬浮小组件，实时显示 NewAPI 的 RPM 和 TPM。
 
 ## 安装包产物
 
-- `dist/NewAPI-Monitor-1.0.2-macOS-12.0-universal.dmg`：最低系统为 macOS 12.0，适用于 Intel 和 Apple 芯片。打开安装包，将 NewAPI Monitor 拖到 Applications（应用程序）后启动。
+- `dist/NewAPI-Monitor-1.1.0-macOS-12.0-universal.dmg`：最低系统为 macOS 12.0，适用于 Intel 和 Apple 芯片。打开安装包，将 NewAPI Monitor 拖到 Applications（应用程序）后启动。脚本使用本地签名，未经 Apple 公证。
 - `dist/NewAPI-Monitor-win-x64.zip`：Windows x64 免安装版，解压后运行 `NewAPI Monitor.exe`
 
 Windows 版使用 Electron 实现同款悬浮条、右键菜单、多站点管理和悬浮排行功能。
 
 ## 配置
 
-配置文件：`~/.config/newapi-widget/config.json`
+在「管理站点…」中填写站点名称、HTTPS 地址和管理员访问令牌。配置文件 `~/.config/newapi-widget/config.json` 含明文令牌，请勿上传到仓库或贴到问题反馈中。
 
 多站点格式：
 
@@ -44,7 +50,11 @@ Windows 版使用 Electron 实现同款悬浮条、右键菜单、多站点管�
 }
 ```
 
-也可以直接复用 Claude 插件保存的连接配置。
+macOS 版在没有可用配置时，会尝试从本机的 `newapi-admin` 插件导入已有站点和令牌，并保存到上述文件。
+
+## 开源许可
+
+使用 [MIT 许可证](LICENSE)，允许使用、修改和商业分发，分发时请保留版权与许可声明。
 
 ## 重新编译
 

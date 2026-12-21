@@ -378,7 +378,9 @@ final class SettingsWindow: NSWindow {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSTableViewDataSource, NSTableViewDelegate {
+    private var menuBarItem: NSStatusItem?
+    private let menuBarKey = "NewAPIMonitor.showInMenuBar"
     private var window: NSWindow!
     private var pill: PillView!
     private var rpmLabel: NSTextField!
@@ -432,7 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         applyWindowBehavior()
         applyStyle()
         applySize(refreshStats: false)
-        refreshMenu()
+        applyDisplayMode(menuBar: UserDefaults.standard.bool(forKey: menuBarKey))
         refresh()
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
         RunLoop.main.add(timer, forMode: .common)
@@ -443,8 +445,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
             name: NSWindow.didMoveNotification,
             object: window
         )
-        window.orderFrontRegardless()
     }
+
+    private func applyDisplayMode(menuBar: Bool) {
+        hoverChanged(false)
+        if menuBar {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            menuBarItem = item
+            item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+            item.button?.addTrackingArea(NSTrackingArea(rect: .zero,
+                options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+            window.orderOut(nil)
+        } else {
+            if let item = menuBarItem { NSStatusBar.system.removeStatusItem(item) }
+            menuBarItem = nil
+            window.orderFrontRegardless()
+        }
+        refreshLabels()
+        refreshMenu()
+    }
+
+    @objc private func selectDisplayMode(_ sender: NSMenuItem) {
+        guard let menuBar = sender.representedObject as? Bool, menuBar != (menuBarItem != nil) else { return }
+        UserDefaults.standard.set(menuBar, forKey: menuBarKey)
+        applyDisplayMode(menuBar: menuBar)
+    }
+
+    @objc(mouseEntered:) func mouseEntered(with event: NSEvent) { hoverChanged(true) }
+    @objc(mouseExited:) func mouseExited(with event: NSEvent) { hoverChanged(false) }
+    func menuWillOpen(_ menu: NSMenu) { hoverChanged(false) }
 
     private func buildWindow() {
         let preset = self.preset
@@ -552,6 +581,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     }
 
     private func refreshLabels() {
+        if let button = menuBarItem?.button {
+            let warning = pill.hasError ? "! " : ""
+            button.title = "\(warning)RPM \(currentRPM)  TPM \(currentTPM)"
+            return
+        }
         setLabel(rpmLabel, prefix: "RPM", value: currentRPM)
         setLabel(tpmLabel, prefix: "TPM", value: currentTPM)
         resizeToFit()
@@ -580,18 +614,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
             setLabel(rpmLabel, prefix: "RPM", value: currentRPM)
             setLabel(tpmLabel, prefix: "TPM", value: currentTPM)
         }
-        let width = max(preset.minWidth, min(320, ceil(stackView.fittingSize.width) + preset.padding * 2 + 4))
-        let old = window.frame
-        let frame = NSRect(x: old.maxX - width, y: old.maxY - preset.height, width: width, height: preset.height)
-        window.setFrame(frame, display: true)
-        pill.needsDisplay = true
-        window.invalidateShadow()
+        resizeToFit()
     }
 
     private func resizeToFit() {
         let preset = self.preset
         let needed = ceil(stackView.fittingSize.width) + preset.padding * 2 + 4
-        let width = max(preset.minWidth, min(320, needed))
+        let width = max(preset.minWidth, needed)
         let old = window.frame
         guard abs(old.width - width) > 0.5 || abs(old.height - preset.height) > 0.5 else { return }
         let frame = NSRect(x: old.maxX - width, y: old.maxY - preset.height, width: width, height: preset.height)
@@ -607,9 +636,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
             : []
     }
 
-    private func buildMenu() {
+    private func refreshMenu() {
         let menu = NSMenu()
-        let status = NSMenuItem(title: "正在连接…", action: nil, keyEquivalent: "")
+        let status = NSMenuItem(title: statusItem?.title ?? "正在连接…", action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
         statusItem = status
@@ -638,6 +667,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         menu.addItem(manage)
         menu.addItem(.separator())
 
+        let modes = NSMenu()
+        for (useBar, title) in [(false, "悬浮窗显示"), (true, "状态栏显示")] {
+            let item = modes.addItem(withTitle: title, action: #selector(selectDisplayMode(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = useBar
+            item.state = useBar == (menuBarItem != nil) ? .on : .off
+        }
+        menu.addItem(withTitle: "显示模式", action: nil, keyEquivalent: "").submenu = modes
+        if menuBarItem == nil { addWindowOptions(to: menu) }
+        menu.addItem(.separator())
+
+        let refreshItem = menu.addItem(withTitle: "立即刷新", action: #selector(refreshNow), keyEquivalent: "")
+        refreshItem.target = self
+        menu.addItem(.separator())
+        let quitItem = menu.addItem(withTitle: "退出 NewAPI 悬浮条", action: #selector(quit), keyEquivalent: "")
+        quitItem.target = self
+        menu.delegate = self
+        pill.menu = menu
+        menuBarItem?.menu = menu
+    }
+
+    private func addWindowOptions(to menu: NSMenu) {
         let sizeMenu = NSMenu()
         for (key, title) in [("ultra", "超小"), ("small", "小"), ("medium", "中")] {
             let item = NSMenuItem(title: title, action: #selector(selectSize(_:)), keyEquivalent: "")
@@ -671,23 +722,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         spaces.target = self
         spaces.state = settings.showOnAllSpaces ? .on : .off
         menu.addItem(spaces)
-        menu.addItem(.separator())
-
-        let refreshItem = NSMenuItem(title: "立即刷新", action: #selector(refreshNow), keyEquivalent: "")
-        refreshItem.target = self
-        menu.addItem(refreshItem)
-        menu.addItem(.separator())
-        let quitItem = NSMenuItem(title: "退出 NewAPI 悬浮条", action: #selector(quit), keyEquivalent: "")
-        quitItem.target = self
-        menu.addItem(quitItem)
-        pill.menu = menu
-    }
-
-    private func refreshMenu() {
-        buildMenu()
-        if let site = activeSite {
-            statusItem?.title = statusItem?.title == "正在连接…" ? "\(site.name)：正在连接…" : statusItem?.title ?? site.name
-        }
     }
 
     private func originForWindow(size: NSSize) -> NSPoint {
@@ -718,6 +752,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         guard let id = sender.representedObject as? String else { return }
         settings.activeSiteId = id
         writeSettings(settings)
+        pill.hasError = false
         currentRPM = "--"
         currentTPM = "--"
         rankingUsers = []
@@ -785,11 +820,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
             rankingPanel.orderOut(nil)
             return
         }
-        rankingPanel.appearance = window.appearance
+        let anchor = menuBarItem?.button?.window ?? window!
+        rankingPanel.appearance = anchor.appearance
         let size = rankingPanel.update(users: rankingUsers, models: rankingModels, loading: rankingLoading, error: rankingError)
-        let visible = (window.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+        let visible = (anchor.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let main = window.frame
+        let main = anchor.frame
         var x = main.minX
         if x + size.width > visible.maxX - 8 { x = visible.maxX - size.width - 8 }
         if x < visible.minX + 8 { x = visible.minX + 8 }
@@ -956,9 +992,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         pill.hasError = false
         currentRPM = formatNumber(rpm)
         currentTPM = formatNumber(tpm)
-        setLabel(rpmLabel, prefix: "RPM", value: currentRPM)
-        setLabel(tpmLabel, prefix: "TPM", value: currentTPM)
-        resizeToFit()
+        refreshLabels()
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
         let siteName = activeSite?.name ?? "NewAPI"
@@ -967,10 +1001,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
 
     private func showError(_ message: String) {
         pill.hasError = true
-        if currentRPM == "--" || currentTPM == "--" {
-            setLabel(rpmLabel, prefix: "RPM", value: "--")
-            setLabel(tpmLabel, prefix: "TPM", value: "--")
-        }
+        refreshLabels()
         statusItem?.title = "异常：\(message)"
     }
 
