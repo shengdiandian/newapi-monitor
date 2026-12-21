@@ -344,6 +344,40 @@ final class RankingPanel: NSPanel {
     }
 }
 
+final class SettingsWindow: NSWindow {
+    var fields: [NSTextField] = []
+
+    private func editMenu(for field: NSTextField) -> NSMenu {
+        let menu = NSMenu()
+        if !(field is NSSecureTextField) {
+            menu.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+            menu.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        }
+        menu.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        for item in menu.items { item.target = field.currentEditor() }
+        return menu
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.contains(.command),
+           let field = fields.first(where: { $0.currentEditor() === firstResponder }),
+           editMenu(for: field).performKeyEquivalent(with: event) { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        // 输入框获得焦点后由系统编辑器接收右键，统一在窗口处理两种状态。
+        if event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control)),
+           let field = fields.first(where: { $0.bounds.contains($0.convert(event.locationInWindow, from: nil)) }),
+           field.currentEditor() != nil || makeFirstResponder(field) {
+            NSMenu.popUpContextMenu(editMenu(for: field), with: event, for: field)
+            return
+        }
+        super.sendEvent(event)
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate {
     private var window: NSWindow!
     private var pill: PillView!
@@ -953,7 +987,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     }
 
     private func buildSettingsWindow() {
-        let win = NSWindow(
+        let win = SettingsWindow(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 330),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
@@ -991,6 +1025,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         urlField.placeholderString = "https://api.example.com"
         let tokenField = NSSecureTextField()
         tokenField.placeholderString = "管理员访问令牌"
+        win.fields = [nameField, urlField, tokenField]
         self.nameField = nameField
         self.urlField = urlField
         self.tokenField = tokenField

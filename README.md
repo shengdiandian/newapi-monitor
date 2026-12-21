@@ -11,10 +11,11 @@ macOS 原生悬浮小组件，实时显示 NewAPI 的 RPM 和 TPM。
 - 排行只拉取最近 60 秒第一页 100 条日志，不翻页
 - 每 2 秒请求一次 NewAPI 的 `/api/log/stat`
 - 右键菜单：站点切换、站点管理、尺寸、样式、始终置顶、所有桌面显示、立即刷新、退出
+- macOS 站点管理：名称、地址、令牌均支持 `⌘V` 粘贴、`⌘A` 全选和中文右键菜单，名称与地址还支持 `⌘C` 复制、`⌘X` 剪切。
 
 ## 安装包产物
 
-- `dist/NewAPI-Monitor-macOS-universal.dmg`：macOS 通用版，支持 Apple Silicon（arm64）和 Intel（x86_64）
+- `dist/NewAPI-Monitor-1.0.2-macOS-12.0-universal.dmg`：最低系统为 macOS 12.0，适用于 Intel 和 Apple 芯片。打开安装包，将 NewAPI Monitor 拖到 Applications（应用程序）后启动。
 - `dist/NewAPI-Monitor-win-x64.zip`：Windows x64 免安装版，解压后运行 `NewAPI Monitor.exe`
 
 Windows 版使用 Electron 实现同款悬浮条、右键菜单、多站点管理和悬浮排行功能。
