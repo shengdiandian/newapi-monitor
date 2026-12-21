@@ -4,9 +4,10 @@
 
 ## macOS 显示模式
 
-- 右键悬浮窗，选择「显示模式 → 状态栏显示」，顶部菜单栏会显示 `RPM 1,234  TPM 1,234,567,890`（示例）。
+- 右键悬浮窗，选择「显示模式 → 状态栏显示」，顶部菜单栏会显示 `RPM 1,234 TPM 1,234,567,890`（示例）。
 - 点击状态栏的数字，选择「显示模式 → 悬浮窗显示」即可切回。两种模式只显示一个，重启后保留上次选择。
 - 两种模式均显示完整数字，不使用 K、M、B 缩写。鼠标悬停查看排行；状态栏出现 `!` 表示刷新失败，点击可查看原因。
+- 如果文字被系统收进 `>>`：按住键盘 `⌘`（Command）拖动菜单栏中的 RPM/TPM 文字，把它移到靠近时钟的一侧，macOS 会记住位置；也可以在「系统设置 → 菜单栏 / 控制中心」里关闭不常用的图标腾出空间。菜单栏空间实在不够时，使用「悬浮窗显示」即可不受影响。
 
 ## 功能
 
@@ -21,7 +22,7 @@
 
 ## 安装包产物
 
-- `dist/NewAPI-Monitor-1.1.0-macOS-12.0-universal.dmg`：最低系统为 macOS 12.0，适用于 Intel 和 Apple 芯片。打开安装包，将 NewAPI Monitor 拖到 Applications（应用程序）后启动。脚本使用本地签名，未经 Apple 公证。
+- `dist/NewAPI-Monitor-1.1.1-macOS-12.0-universal.dmg`：最低系统为 macOS 12.0，适用于 Intel 和 Apple 芯片。打开安装包，将 NewAPI Monitor 拖到 Applications（应用程序）后启动。脚本使用本地签名，未经 Apple 公证。
 - `dist/NewAPI-Monitor-win-x64.zip`：Windows x64 免安装版，解压后运行 `NewAPI Monitor.exe`
 
 Windows 版使用 Electron 实现同款悬浮条、右键菜单、多站点管理和悬浮排行功能。

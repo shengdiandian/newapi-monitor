@@ -3,7 +3,7 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 MIN_MACOS=12.0
-VERSION=1.1.0
+VERSION=1.1.1
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/stage/NewAPI Monitor.app"

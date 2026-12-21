@@ -451,6 +451,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSTabl
         hoverChanged(false)
         if menuBar {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            item.autosaveName = "NewAPIMonitor.statusItem"
+            item.isVisible = true
             menuBarItem = item
             item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
             item.button?.addTrackingArea(NSTrackingArea(rect: .zero,
@@ -583,7 +585,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSTabl
     private func refreshLabels() {
         if let button = menuBarItem?.button {
             let warning = pill.hasError ? "! " : ""
-            button.title = "\(warning)RPM \(currentRPM)  TPM \(currentTPM)"
+            button.title = "\(warning)RPM \(currentRPM) TPM \(currentTPM)"
             return
         }
         setLabel(rpmLabel, prefix: "RPM", value: currentRPM)
